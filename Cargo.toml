@@ -1,0 +1,20 @@
+[package]
+name = "bae_vst"
+version = "0.1.0"
+edition = "2021"
+# nih-plug's VST3 wrapper links the GPLv3 vst3-sys bindings, so the built plugin is GPLv3.
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+# assert_process_allocs: debug builds panic if process() allocates
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", default-features = false, features = ["vst3", "assert_process_allocs"] }
+
+[workspace]
+members = ["xtask"]
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
