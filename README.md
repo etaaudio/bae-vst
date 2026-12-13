@@ -27,7 +27,6 @@ IIR half-band filters (near-zero latency) and runs left and right side by side.
   clip, the same curve runs once more at the base rate: the down-filter rang up to +2 dB past it.
 - One Drive control: 0 to 24 dB for saturators, tubes stop at 5 dB.
 - Hosts show their generic parameter panel; there is no custom editor yet.
-- Apple Silicon build only for now; `cargo xtask bundle-universal` for Intel too.
 
 ## Building
 
@@ -40,5 +39,8 @@ Test, benchmark, build (bundle lands in `target/bundled/BAE.vst3`):
     cargo test --release
     cargo test --release bench -- --ignored --nocapture
     cargo xtask bundle bae_vst --release
+
+Releases: push a `v*` tag and `.github/workflows/release.yml` builds Windows (x64) and macOS
+(universal) bundles, runs the self-checks on both, and attaches the zips to the tag's release.
 
 The built plugin is GPLv3: nih-plug's VST3 support links the GPLv3 vst3-sys bindings.

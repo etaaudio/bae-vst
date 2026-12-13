@@ -1,0 +1,63 @@
+# Builds the plugin on Windows and macOS (universal) and attaches the zips to the tag's release.
+# Runs on every v* tag; run it by hand with a tag to (re)build an existing release.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build and attach to, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+            bundle: bundle
+          - os: macos-latest
+            name: macOS-universal
+            bundle: bundle-universal
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - run: cargo test --release
+      - run: cargo xtask ${{ matrix.bundle }} bae_vst --release
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path target/bundled/BAE.vst3 -DestinationPath "BAE-$($env:TAG.TrimStart('v'))-${{ matrix.name }}-vst3.zip"
+      - name: Zip (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent target/bundled/BAE.vst3 "BAE-${TAG#v}-${{ matrix.name }}-vst3.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: BAE-*.zip
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --generate-notes --title "BAE VST3 ${TAG#v}"
+      - run: gh release upload "$TAG" BAE-*.zip --clobber
