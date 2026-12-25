@@ -432,8 +432,8 @@ impl Dsp {
         if self.bmode.on {
             let (b, a) = shelf_coefs(fs, s.bmode_hz as f64, s.bmode_db as f64);
             self.shelf.iter_mut().for_each(|f| f.set(b, a));
+            self.pre = if lifts { 10f32.powf(-s.bmode_db / 20.0) } else { 1.0 }; // off: a stage fades out as it was
         }
-        self.pre = if lifts { 10f32.powf(-s.bmode_db / 20.0) } else { 1.0 };
 
         // Harmonics
         let was = self.harm.on;
@@ -442,11 +442,13 @@ impl Dsp {
             self.hos.reset();
             self.hp.iter_mut().for_each(Iir::reset);
         }
-        self.sat = matches!(s.harm, Harm::Sat(_));
-        let drive = if self.sat { 1.0 } else { 10f32.powf(s.drive_db.min(5.0) / 20.0) };
-        self.drive_in = drive / SPAN;
-        self.makeup = 1.0 / drive;
-        if self.sat {
+        if self.harm.on {
+            self.sat = matches!(s.harm, Harm::Sat(_));
+            let drive = if self.sat { 1.0 } else { 10f32.powf(s.drive_db.min(5.0) / 20.0) };
+            self.drive_in = drive / SPAN;
+            self.makeup = 1.0 / drive;
+        }
+        if self.harm.on && self.sat {
             let (b, a) = highpass_coefs(fs * (1 << self.os) as f64, s.hp_hz as f64);
             self.hp.iter_mut().for_each(|f| f.set(b, a));
         }
@@ -479,12 +481,14 @@ impl Dsp {
             Feed::Resistor => 20.0 * (1.0 + 10f32.powf(s.feed_res - s.feed_src)).log10(),
         };
         let amount = 10f32.powf(-db / 20.0);
-        self.direct = 1.0 / (1.0 + amount);
-        self.cross = amount / (1.0 + amount);
-        self.flat = matches!(s.feed, Feed::Mono | Feed::Resistor);
-        let (hz, us) = if s.feed == Feed::Custom { (s.feed_hz, s.feed_us) } else { (700.0, 280.0) };
-        self.lp_a = (-2.0 * std::f32::consts::PI * hz / self.fs).exp();
-        self.delay = if self.flat { 0.0 } else { (us * 1e-6 * self.fs).min((RING - 2) as f32) };
+        if self.feed.on {
+            self.direct = 1.0 / (1.0 + amount);
+            self.cross = amount / (1.0 + amount);
+            self.flat = matches!(s.feed, Feed::Mono | Feed::Resistor);
+            let (hz, us) = if s.feed == Feed::Custom { (s.feed_hz, s.feed_us) } else { (700.0, 280.0) };
+            self.lp_a = (-2.0 * std::f32::consts::PI * hz / self.fs).exp();
+            self.delay = if self.flat { 0.0 } else { (us * 1e-6 * self.fs).min((RING - 2) as f32) };
+        }
 
         // Gain
         self.gain_to = 10f32.powf(s.gain_db / 20.0);
@@ -663,6 +667,33 @@ mod tests {
         let out: Vec<f32> = tone(fs, 100.0, 48000).iter().map(|&v| f.run(v)).collect();
         let g = db(level(&out[24000..], fs, 100.0));
         assert!((g - 9.0).abs() < 0.1, "shelf at 100 Hz: {g} dB");
+    }
+
+    // Switching a stage off fades from its sound to the plain one: no sample may leave the range between them.
+    #[test]
+    fn switching_off_does_not_jump() {
+        let fs = 48000.0;
+        let plain = Settings { guard: false, ..Settings::default() };
+        for on in [
+            Settings { bmode: true, bmode_db: 12.0, ..plain },
+            Settings { harm: Harm::Sat(Sat::Hard), drive_db: 24.0, ..plain },
+            Settings { feed: Feed::Light, ..plain },
+        ] {
+            let run = |after: Settings| {
+                let mut d = Dsp::new(fs);
+                d.set(&on);
+                d.reset();
+                let (mut l, mut r) = (tone(fs, 50.0, 9600), tone(fs, 70.0, 9600));
+                d.process(&mut l[..4800], &mut r[..4800]);
+                d.set(&after);
+                d.process(&mut l[4800..], &mut r[4800..]);
+                l
+            };
+            let (stay, off) = (run(on), run(plain));
+            // 1 ms after the switch the fade has gone 3%: it must still sound nearly as it did
+            let far = (4800..4848).fold(0f32, |m, i| m.max((off[i] - stay[i]).abs()));
+            assert!(far < 0.05, "jumps by {far}");
+        }
     }
 
     #[test]
