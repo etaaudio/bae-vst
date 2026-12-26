@@ -1,46 +1,25 @@
-# BAE VST3
+<p align="center"><img src="https://raw.githubusercontent.com/etaaudio/bae/main/icons/icon-256.png" alt="BAE VST3 logo" width="128"></p>
+<h1 align="center">BAE VST3</h1>
+<p align="center">BAE's sound as a plugin for your music software.</p>
 
-BAE's Tone chain as a VST3 plugin: B-Mode, Harmonics (300B, 845, 6SN7, 12AU7, tape, vinyl,
-Custom 2nd to 6th, four saturators), crossfeed (presets, Custom, Mono, Resistor), gain and the
-clip guard. Oversampling for Harmonics and the clip guard: off, 2x, 4x (default), 8x or 16x.
-Not included yet: convolution, speed, stage reordering, a custom editor.
+<p align="center"><b><a href="https://github.com/etaaudio/bae-vst/releases">Download for Mac and Windows</a></b> (early version)</p>
 
-## Performance
+More bass, the warmth of a tube amp or tape, and a wider sound on headphones, in any program that takes VST3 plugins.
 
-One core at 48 kHz (Apple Silicon), B-Mode, 300B, crossfeed, gain and clip guard all on:
+## Set it up
 
-| Oversampling | CPU |
-| --- | --- |
-| Off (1x) | 0.22% |
-| 2x | 0.93% |
-| 4x (default) | 1.6% |
-| 8x | 2.1% |
-| 16x | 4.0% |
+1. [Download](https://github.com/etaaudio/bae-vst/releases) the zip for your computer: `macOS-universal` for any Mac, `windows-x64` for Windows.
+2. Unpack it and put `BAE.vst3` in your plugin folder:
+   - Mac: `/Library/Audio/Plug-Ins/VST3`
+   - Windows: `C:\Program Files\Common Files\VST3`
+3. Scan for new plugins in your music software and add **BAE** to a track.
 
-Stages that are off cost nothing; everything off is 0.06%. Oversampling uses cascaded polyphase
-IIR half-band filters (near-zero latency) and runs left and right side by side.
+It has no window of its own yet: your software shows its controls as a list.
 
-## Differences from the extension
+Only want it for YouTube or Spotify? Get [BAE for your browser](https://github.com/etaaudio/bae).
 
-- Stage order is fixed: B-Mode, Harmonics, Crossfeed, Gain, Clip guard.
-- Clip guard: no "cap" mode (there is no browser volume to follow). After the oversampled soft
-  clip, the same curve runs once more at the base rate: the down-filter rang up to +2 dB past it.
-- One Drive control: 0 to 24 dB for saturators, tubes stop at 5 dB.
-- Hosts show their generic parameter panel; there is no custom editor yet.
+[Licence](LICENSE). The finished plugin is under the GPLv3.
 
-## Building
+---
 
-The tube curves come from the extension's `tube.js`; after it changes:
-
-    node tools/gen-curves.mjs ../bae-github/tube.js
-
-Test, benchmark, build (bundle lands in `target/bundled/BAE.vst3`):
-
-    cargo test --release
-    cargo test --release bench -- --ignored --nocapture
-    cargo xtask bundle bae_vst --release
-
-Releases: push a `v*` tag and `.github/workflows/release.yml` builds Windows (x64) and macOS
-(universal) bundles, runs the self-checks on both, and attaches the zips to the tag's release.
-
-The built plugin is GPLv3: nih-plug's VST3 support links the GPLv3 vst3-sys bindings.
+**[Advanced](docs/ADVANCED.md)**: speed, what differs from the browser version, and building it yourself.
