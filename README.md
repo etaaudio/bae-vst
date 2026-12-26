@@ -4,13 +4,13 @@
 
 <p align="center"><b><a href="https://github.com/etaaudio/bae-vst/releases">Download for Mac and Windows</a></b> (early version)</p>
 
-More bass, the warmth of a tube amp or tape, and a wider sound on headphones, in any program that takes VST3 plugins.
+More bass, the warmth of a tube amp or tape, and a more natural sound on headphones, in any program that takes VST3 plugins.
 
 ## Set it up
 
 1. [Download](https://github.com/etaaudio/bae-vst/releases) the zip for your computer: `macOS-universal` for any Mac, `windows-x64` for Windows.
 2. Unpack it and put `BAE.vst3` in your plugin folder:
-   - Mac: `/Library/Audio/Plug-Ins/VST3`
+   - Mac: `~/Library/Audio/Plug-Ins/VST3`. macOS blocks it at first, as Apple hasn't checked it. To allow it, paste this in Terminal: `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/BAE.vst3`
    - Windows: `C:\Program Files\Common Files\VST3`
 3. Scan for new plugins in your music software and add **BAE** to a track.
 
