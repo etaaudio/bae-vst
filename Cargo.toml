@@ -1,6 +1,6 @@
 [package]
 name = "bae_vst"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 # nih-plug's VST3 wrapper links the GPLv3 vst3-sys bindings, so the built plugin is GPLv3.
 license = "GPL-3.0-or-later"
