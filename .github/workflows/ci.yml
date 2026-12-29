@@ -1,0 +1,85 @@
+name: CI
+
+# release.yml calls this with a tag, so a release ships only what passed here.
+on:
+  pull_request:
+    paths-ignore: ['**.md', LICENSE]
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', LICENSE]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref: { type: string, description: "Tag to build, e.g. v0.1.0" }
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run. Every other run has a group of its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REF: ${{ inputs.ref }}
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release
+      - run: cargo xtask bundle bae_vst --release
+      - name: Version (the tag's, else Cargo.toml's)
+        shell: bash
+        run: |
+          v=${REF#v}
+          echo "VERSION=${v:-$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml)}" >> "$GITHUB_ENV"
+      - name: Zip
+        run: Compress-Archive -Path target/bundled/BAE.vst3 -DestinationPath "BAE-$env:VERSION-windows-x64-vst3.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: BAE-*.zip
+          if-no-files-found: error
+
+  mac-intel:   # builds both downloads. The Apple Silicon one is compiled, not run: GitHub is short of such Macs
+    name: macOS (Intel)
+    # If GitHub has none, start the job again: every second attempt asks for the other kind.
+    runs-on: ${{ contains('1 3 5 7 9 11', github.run_attempt) && 'macos-15-intel' || 'macos-26-intel' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release
+      - name: Version (the tag's, else Cargo.toml's)
+        run: |
+          v=${REF#v}
+          echo "VERSION=${v:-$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml)}" >> "$GITHUB_ENV"
+      - name: Bundle and zip, one per chip
+        run: |
+          bundle() {   # <target> <arch> <zip name>
+            rm -rf target/bundled   # xtask puts every target's bundle here
+            cargo xtask bundle bae_vst --release --target "$1"
+            archs=$(lipo -archs target/bundled/BAE.vst3/Contents/MacOS/BAE | xargs)
+            [ "$archs" = "$2" ] || { echo "::error::$3 is built for '$archs', not $2"; exit 1; }
+            ditto -c -k --keepParent target/bundled/BAE.vst3 "BAE-$VERSION-$3-vst3.zip"
+          }
+          bundle x86_64-apple-darwin x86_64 macOS-intel
+          bundle aarch64-apple-darwin arm64 macOS-apple-silicon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS
+          path: BAE-*.zip
+          if-no-files-found: error
