@@ -49,7 +49,7 @@ jobs:
           path: BAE-*.zip
           if-no-files-found: error
 
-  mac-intel:   # builds both downloads: GitHub's arm64 Macs are often all taken
+  mac-intel:   # builds both downloads. The Apple Silicon one is compiled, not run: GitHub is short of such Macs
     name: macOS (Intel)
     # If GitHub has none, start the job again: every second attempt asks for the other kind.
     runs-on: ${{ contains('1 3 5 7 9 11', github.run_attempt) && 'macos-15-intel' || 'macos-26-intel' }}
@@ -83,17 +83,3 @@ jobs:
           name: macOS
           path: BAE-*.zip
           if-no-files-found: error
-
-  # Runs when GitHub has an Apple Silicon Mac. A pull request may merge without it, a release may not: release.yml needs every job here.
-  mac-arm64:
-    needs: mac-intel   # after it, so that this one's wait for a machine doesn't hold it up
-    name: macOS (Apple Silicon)
-    runs-on: ${{ contains('1 3 5 7 9 11', github.run_attempt) && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --release

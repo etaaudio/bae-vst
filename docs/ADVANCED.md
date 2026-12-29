@@ -42,8 +42,8 @@ Test, benchmark, build (bundle lands in `target/bundled/BAE.vst3`):
     cargo test --release bench -- --ignored --nocapture
     cargo xtask bundle bae_vst --release
 
-Releases: push a `v*` tag. `.github/workflows/release.yml` runs the self-checks on Windows, an
-Intel Mac and an Apple Silicon Mac. If all pass, it attaches three zips to the tag's release:
+Releases: push a `v*` tag. `.github/workflows/release.yml` runs the self-checks on Windows and
+an Intel Mac, which also compiles the Apple Silicon version. If all pass, it attaches three zips to the tag's release:
 `windows-x64`, `macOS-intel` and `macOS-apple-silicon`. Versions up to 0.1.1 have one
 `macOS-universal` zip instead of the two Mac ones.
 
