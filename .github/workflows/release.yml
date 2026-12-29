@@ -1,10 +1,13 @@
-# Tests and builds the tag with ci.yml, then attaches the zips to the tag's release.
+# Tests and builds the tag with ci.yml, signs the Mac plugins with ETA's key, then attaches the zips to the tag's release.
 # Runs on every v* tag; run it by hand with a tag to (re)build an existing release.
+# On a pull request that changes this file it is a dry run: signs and checks, and publishes nothing.
 name: release
 
 on:
   push:
     tags: ['v*']
+  pull_request:
+    paths: [.github/workflows/release.yml]
   workflow_dispatch:
     inputs:
       tag:
@@ -21,10 +24,45 @@ jobs:
   build:
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ inputs.tag || github.ref_name }}   # env isn't available here
+      ref: ${{ inputs.tag || (github.event_name == 'push' && github.ref_name) || '' }}   # env isn't available here
+
+  # By itself, so that no crate's build script runs beside the key
+  sign:
+    name: Sign the Mac plugins
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository   # a copy's pull request gets no secrets
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 15   # a keychain that asks would wait for ever
+    steps:
+      - uses: actions/checkout@v5   # its packaging/ has ETA's key from the secrets, and signs
+        with: { repository: etaaudio/bae-core, path: bae-core, ref: 88a35f8e431a56d0a37eb3561a3518da8a26bed2 }
+      - uses: actions/download-artifact@v4
+        with: { name: macOS, path: zips }
+      - name: ETA's key, from the secrets
+        env:
+          ETA_SIGNING_P12: ${{ secrets.ETA_SIGNING_P12 }}
+          ETA_SIGNING_P12_PASSWORD: ${{ secrets.ETA_SIGNING_P12_PASSWORD }}
+        run: sh bae-core/packaging/mac-keychain.sh make
+      - name: Signed
+        run: |
+          set -- zips/BAE-*-macOS-*.zip; [ $# = 2 ]   # one per chip
+          for z in zips/BAE-*-macOS-*.zip; do
+            rm -rf plugin; ditto -x -k "$z" plugin
+            sh bae-core/packaging/mac-sign.sh plugin/BAE.vst3
+            codesign --verify --strict -R='certificate leaf = H"48a4735c8131177a6f307f8d9c975eee827bbfd6"' plugin/BAE.vst3 || { echo "::error::$z: not signed with ETA's key"; exit 1; }
+            rm "$z"; ditto -c -k --keepParent plugin/BAE.vst3 "$z"
+            echo "signed: $z ($(lipo -archs plugin/BAE.vst3/Contents/MacOS/BAE))"
+          done
+      - name: Remove the key
+        if: always()
+        run: sh bae-core/packaging/mac-keychain.sh remove
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'   # a dry run hands out nothing signed
+        with: { name: macOS, path: zips/*.zip, overwrite: true, if-no-files-found: error }
 
   release:
-    needs: build
+    needs: sign
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write
