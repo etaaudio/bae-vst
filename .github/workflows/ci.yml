@@ -51,7 +51,7 @@ jobs:
 
   mac-intel:   # builds both downloads: GitHub's arm64 Macs are often all taken
     name: macOS (Intel)
-    # If none comes within 10 minutes, ci-mac-again.yml asks for the other kind.
+    # If GitHub has none, start the job again: every second attempt asks for the other kind.
     runs-on: ${{ contains('1 3 5 7 9 11', github.run_attempt) && 'macos-15-intel' || 'macos-26-intel' }}
     timeout-minutes: 60
     steps:
@@ -84,6 +84,7 @@ jobs:
           path: BAE-*.zip
           if-no-files-found: error
 
+  # Runs when GitHub has an Apple Silicon Mac. A pull request may merge without it, a release may not: release.yml needs every job here.
   mac-arm64:
     needs: mac-intel   # after it, so that this one's wait for a machine doesn't hold it up
     name: macOS (Apple Silicon)
