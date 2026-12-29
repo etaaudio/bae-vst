@@ -43,7 +43,8 @@ Test, benchmark, build (bundle lands in `target/bundled/BAE.vst3`):
     cargo xtask bundle bae_vst --release
 
 Releases: push a `v*` tag. `.github/workflows/release.yml` runs the self-checks on Windows and
-an Intel Mac, which also compiles the Apple Silicon version. If all pass, it attaches three zips to the tag's release:
+an Intel Mac, which also compiles the Apple Silicon version. If all pass, it signs the two Mac plugins with
+ETA's certificate, "ETA Audio 2026", and attaches three zips to the tag's release:
 `windows-x64`, `macOS-intel` and `macOS-apple-silicon`. Versions up to 0.1.1 have one
 `macOS-universal` zip instead of the two Mac ones.
 

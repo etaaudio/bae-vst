@@ -17,7 +17,7 @@ permissions:
 
 # A newer push to a pull request cancels its older run. Every other run has a group of its own.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}   # release.yml's dry run too
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
