@@ -2,8 +2,7 @@ name: CI
 
 # release.yml calls this with a tag, so a release ships only what passed here.
 on:
-  pull_request:
-    paths-ignore: ['**.md', LICENSE]
+  pull_request:   # always: a required check that never starts can't be merged past
   push:
     branches: [main]
     paths-ignore: ['**.md', LICENSE]
