@@ -1,0 +1,16 @@
+name: Hygiene
+
+# No personal emails, home folders, private addresses or private project names in the files: eta-protocol's check, as in ETA's other projects.
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    uses: etaaudio/eta-protocol/.github/workflows/hygiene-check.yml@46561ab1a0257f41d22fa8458eb4bda9adbba51c
+    with: { check_version: false }   # the version is Cargo.toml's: there is no VERSION file
+    secrets:
+      PRIVACY_BLOCKLIST: ${{ secrets.PRIVACY_BLOCKLIST }}
